@@ -1,37 +1,15 @@
 """
-JC3007 Project Report - Experiment 1
-====================================
-Effect of irrelevant feature noise on the faithfulness of SHAP and LIME.
+主实验：
+faithfulness定义：comprehensiveness（删除/掩码后预测概率的下降）
+Adult 数据集本身的任务：就是预测一个人的年收入是否超过 5 万美元
+核心步骤：
+1.拿到数据集，用完整特征跑一次模型，得出原始预测概率
+2.
 
-Design (locked 2026-12-07, see README.md):
-  * Dataset      : UCI Adult (adult.data + adult.test, complete cases)
-  * Features     : 12 original attributes (fnlwgt and education dropped)
-  * Encoding     : ordinal for categoricals, then standardised (mean 0, sd 1)
-  * Noise        : k iid N(0,1) columns appended; k = round(ratio * 12)
-                   ratios 0.0 / 0.1 / 0.3 / 0.5  ->  k = 0 / 1 / 4 / 6
-  * Model        : RandomForestClassifier (300 trees), fixed per condition
-  * Explainers   : exact TreeSHAP, and LIME (num_samples, repeated R times,
-                   weights averaged to damp LIME's sampling variance)
-  * Faithfulness : drop in the probability of the model's *predicted* class
-                   after masking the top-k features that support that class.
-                   Masking = replace with the training mean, i.e. 0 in
-                   standardised space.  This is the standard
-                   "comprehensiveness" definition: it is defined for both
-                   classes, unlike a P(y=1) variant.
-  * Replication  : each rep has its own train/test split and its own noise
-                   draw; both explainers see exactly the same split, noise
-                   matrix, and evaluation instances (paired design).
-
-Outputs (one row per rep x noise x method x evaluation instance):
-  results/raw_results.csv
-  results/run_meta.json
-
-Usage:
-  python experiment.py --pilot              # fast end-to-end check
-  python experiment.py --reps 30            # full run
 """
 
 from __future__ import annotations
+# ？让类型注解延迟求值，避免运行前解析类型
 
 import argparse
 import json
@@ -42,13 +20,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-# ----------------------------------------------------------------------------
-# Paths and constants
-# ----------------------------------------------------------------------------
-HERE = Path(__file__).resolve().parent
-DATA_DIR = HERE.parent / "DB" / "adult"
-RESULTS_DIR = HERE / "results"
+# =====================路径与常量定义=========================
 
+# 一.数据准备
+HERE = Path(__file__).resolve().parent    #当前脚本所在目录
+DATA_DIR = HERE.parent / "DB" / "adult"    #数据目录
+RESULTS_DIR = HERE / "results"   #结果目录
+
+# adult数据集的列（原始的：其中有两个不要，放在DROP_COLS里了）
+# income是标签（答案），其他的作为特征（输入）
 ADULT_COLS = [
     "age", "workclass", "fnlwgt", "education", "education_num",
     "marital_status", "occupation", "relationship", "race", "sex",
@@ -56,67 +36,67 @@ ADULT_COLS = [
     "income",
 ]
 
+# ？类别型列
 CATEGORICAL = [
     "workclass", "marital_status", "occupation", "relationship",
     "race", "sex", "native_country",
 ]
 
-# fnlwgt is a sampling weight, education is redundant with education_num.
-DROP_COLS = ["fnlwgt", "education"]
+# fnlwgt is a sampling weight（采样权重）, education is redundant with education_num.
+DROP_COLS = ["fnlwgt", "education"]     #用于def load_adult()合并后的删列
 
-NOISE_RATIOS = [0.0, 0.1, 0.3, 0.5]
-K_LIST = [1, 2, 3, 5, 8, 10]      # deletion depths reported
-K_PRIMARY = 5
+NOISE_RATIOS = [0.0, 0.1, 0.3, 0.5]     #噪声比例
+K_LIST = [1, 2, 3, 5, 8, 10]      # deletion depths reported，计算删除曲线时使用的top-k深度（即算comprehensiveness时删除的top-k个特征）
+K_PRIMARY = 5    # 主要删除深度，即删除的特征数量
 
 
-# ----------------------------------------------------------------------------
-# Data
-# ----------------------------------------------------------------------------
+# ===========================数据读取与预处理=======================
+# 处理Adult数据集，读取文件并进行清洗 （原adult数据集是一堆字符堆在一起）
 def _read_adult_file(path: Path, skip_header: bool) -> pd.DataFrame:
-    df = pd.read_csv(
+    df = pd.read_csv(           #df是dataframe
         path,
-        header=None,
-        names=ADULT_COLS,
-        skipinitialspace=True,
-        na_values="?",
-        skiprows=1 if skip_header else 0,
+        header=None,            # 【原始数据集没有表头
+        names=ADULT_COLS,       # 所以用定义的14个列名】
+        skipinitialspace=True,    # 跳过逗号后面的空格
+        na_values="?",    #把数据集中表示缺失的“?”标记为NaN
+        skiprows=1 if skip_header else 0,       #因为训练集第一行没有表头，验证集有，所以通过这个跳过
     )
-    # adult.test labels carry a trailing full stop ("<=50K.")
-    df["income"] = df["income"].astype(str).str.strip().str.rstrip(".")
+    # adult.test labels carry a trailing full stop ("<=50K.")  adult.test 的标签末尾多了一个句号（如 <=50K.），而训练集是 <=50K
+    df["income"] = df["income"].astype(str).str.strip().str.rstrip(".")    #把标签转成字符串、去前后空格、再去掉末尾的“.”
     return df
 
-
+#把前面的原始数据集合并起来，去掉缺失值，去掉不需要的列，得到干净的用于训练的数据表
 def load_adult() -> pd.DataFrame:
-    frames = [_read_adult_file(DATA_DIR / "adult.data", skip_header=False)]
+    frames = [_read_adult_file(DATA_DIR / "adult.data", skip_header=False)]     #原验证集不用跳头
     test_path = DATA_DIR / "adult.test"
     if test_path.exists():
-        frames.append(_read_adult_file(test_path, skip_header=True))
-    df = pd.concat(frames, ignore_index=True)
+        frames.append(_read_adult_file(test_path, skip_header=True))        #把验证集和训练集合并，不用官方给的划分，注：验证机要跳头
+    df = pd.concat(frames, ignore_index=True)       #concat函数：纵向合并（把两个集拼起来）
 
-    n0 = len(df)
-    df = df.dropna().reset_index(drop=True)
-    df = df.drop(columns=DROP_COLS)
-    df = df[df["income"].isin(["<=50K", ">50K"])].reset_index(drop=True)
-    print(f"[data] {n0} rows read, {len(df)} complete rows kept, "
-          f"{df.shape[1] - 1} features")
+    n0 = len(df)        #记录清洗前原始行数
+    df = df.dropna().reset_index(drop=True)        #dropna函数：去掉含NaN的行
+    df = df.drop(columns=DROP_COLS)     #删列（采样权重和education）
+    df = df[df["income"].isin(["<=50K", ">50K"])].reset_index(drop=True)        #只保留<=50K和>50K的行，再重置索引
+    print(f"[data] {n0} rows read, {len(df)} complete rows kept, "      #打印读取行数、保留行数和特征数
+          f"{df.shape[1] - 1} features")                                #？`df.shape[1] - 1` 因为包含`income`（Income是标签，不作为特征）
     return df
 
-
+# 拆成xy，x对应特征，y对应标签
 def prepare_xy(df: pd.DataFrame):
     from sklearn.preprocessing import OrdinalEncoder
 
-    y = (df["income"] == ">50K").to_numpy(dtype=np.int8)
-    X = df.drop(columns=["income"]).copy()
+    y = (df["income"] == ">50K").to_numpy(dtype=np.int8)    #income是y
+    X = df.drop(columns=["income"]).copy()          # income之外的就是x
 
-    enc = OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1)
-    X[CATEGORICAL] = enc.fit_transform(X[CATEGORICAL])
-    X = X.astype(np.float64)
-    return X.to_numpy(), y, list(X.columns), enc
+    enc = OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1)      #有一些是文字类型的，通过OrdinalEncoder编码映射成数字。-1防训练时没见过的，防报错
+    X[CATEGORICAL] = enc.fit_transform(X[CATEGORICAL])          #fit_transform: fit+transform: 先学习类别型列的映射关系，再映射
+    X = X.astype(np.float64)          # 把所有特征都转成浮点数，标准化
+    return X.to_numpy(), y, list(X.columns), enc    #分别为：输入矩阵，0/1标签，特征名列表，编码器（特征与数字编号的映射关系）
 
 
-# ----------------------------------------------------------------------------
-# Noise
-# ----------------------------------------------------------------------------
+
+# ===============================Noise 噪声注入=================================
+#一整列一整列的注入
 def noise_k(ratio: float, n_features: int) -> int:
     return int(round(ratio * n_features))
 
