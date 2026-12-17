@@ -1,0 +1,40 @@
+{
+  "design": "fixed_model_clean_features",
+  "reps": 30,
+  "n_eval": 60,
+  "lime_samples": 1000,
+  "lime_repeats": 3,
+  "n_trees": 300,
+  "seed": 2026,
+  "noise_ratios": [
+    0.0,
+    0.1,
+    0.3,
+    0.5
+  ],
+  "noise_k": [
+    0,
+    1,
+    4,
+    6
+  ],
+  "k_report": [
+    5,
+    10
+  ],
+  "features": [
+    "age",
+    "workclass",
+    "education_num",
+    "marital_status",
+    "occupation",
+    "relationship",
+    "race",
+    "sex",
+    "capital_gain",
+    "capital_loss",
+    "hours_per_week",
+    "native_country"
+  ],
+  "runtime_seconds": 2322.8
+}

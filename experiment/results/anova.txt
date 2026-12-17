@@ -1,0 +1,7 @@
+Two-way repeated-measures ANOVA (noise x method)
+Subject = replication, n = 30, depvar = mean delta P(predicted class) at k=5
+
+                    F Value  Num DF  Den DF    Pr > F
+noise_ratio           48.29       3      87 1.812e-18
+method                69.56       1      29 3.414e-09
+noise_ratio:method   0.1853       3      87    0.9061
