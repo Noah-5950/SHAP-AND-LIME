@@ -1,0 +1,13 @@
+\begin{tabular}{l l r r r r}
+\toprule
+Design & Metric & $k$ & $F$ & $p$ & $\eta_p^2$ \\
+\midrule
+A (retrained) & Masking & 5 & 0.19 & 0.906 & 0.006 \\
+A (retrained) & Masking & 10 & 55.18 & 4.52e-20 & 0.655 \\
+B (fixed) & Masking & 5 & 7.58 & 0.000145 & 0.207 \\
+B (fixed) & Masking & 10 & 58.11 & 1.02e-20 & 0.667 \\
+B (fixed) & Permutation (union) & 5 & 1.19 & 0.318 & 0.039 \\
+B (fixed) & Permutation (per instance) & 5 & 3.11 & 0.0304 & 0.097 \\
+B (fixed) & Permutation (per instance) & 10 & 22.77 & 5.71e-11 & 0.440 \\
+\bottomrule
+\end{tabular}

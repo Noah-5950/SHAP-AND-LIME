@@ -1,0 +1,47 @@
+{
+  "reps": 30,
+  "n_eval": 60,
+  "lime_samples": 1000,
+  "lime_repeats": 3,
+  "n_trees": 300,
+  "seed": 2026,
+  "noise_ratios": [
+    0.0,
+    0.1,
+    0.3,
+    0.5
+  ],
+  "noise_k": [
+    0,
+    1,
+    4,
+    6
+  ],
+  "k_list": [
+    1,
+    2,
+    3,
+    5,
+    8,
+    10
+  ],
+  "k_primary": 5,
+  "features": [
+    "age",
+    "workclass",
+    "education_num",
+    "marital_status",
+    "occupation",
+    "relationship",
+    "race",
+    "sex",
+    "capital_gain",
+    "capital_loss",
+    "hours_per_week",
+    "native_country"
+  ],
+  "n_features": 12,
+  "rows": 14400,
+  "started": "2026-12-07 19:49:04",
+  "runtime_seconds": 4649.8
+}

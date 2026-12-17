@@ -1,0 +1,35 @@
+n_reps = 30, k = 5, noise levels = ['0%', '10%', '30%', '50%']
+
+Cell means (delta P(predicted class), mean +/- SD):
+    0%: SHAP 0.6929 +/- 0.0337 | LIME 0.7497 +/- 0.0442
+   10%: SHAP 0.6814 +/- 0.0349 | LIME 0.7371 +/- 0.0384
+   30%: SHAP 0.6690 +/- 0.0308 | LIME 0.7237 +/- 0.0377
+   50%: SHAP 0.6636 +/- 0.0277 | LIME 0.7164 +/- 0.0397
+
+ANOVA:
+  noise_ratio        F(3,87) = 48.29, p = 1.81e-18, partial eta2 = 0.625 ***
+  method             F(1,29) = 69.56, p = 3.41e-09, partial eta2 = 0.706 ***
+  noise_ratio:method F(3,87) = 0.19, p = 0.906, partial eta2 = 0.006 n.s.
+
+Post-hoc (Holm):
+  SHAP - LIME @ 0%       diff = -0.0569, dz = -1.26, p_holm = 1.97e-07 ***
+  SHAP - LIME @ 10%      diff = -0.0557, dz = -1.41, p_holm = 5.17e-08 ***
+  SHAP - LIME @ 30%      diff = -0.0547, dz = -1.47, p_holm = 2.91e-08 ***
+  SHAP - LIME @ 50%      diff = -0.0527, dz = -1.28, p_holm = 1.97e-07 ***
+  SHAP 10% vs 0%         diff = -0.0115, dz = -0.47, p_holm = 0.0152 *
+  SHAP 30% vs 0%         diff = -0.0239, dz = -0.89, p_holm = 0.000115 ***
+  SHAP 50% vs 0%         diff = -0.0292, dz = -1.01, p_holm = 2.3e-05 ***
+  LIME 10% vs 0%         diff = -0.0126, dz = -0.57, p_holm = 0.00828 **
+  LIME 30% vs 0%         diff = -0.0260, dz = -1.10, p_holm = 8.01e-06 ***
+  LIME 50% vs 0%         diff = -0.0334, dz = -1.49, p_holm = 3.27e-08 ***
+
+Empirical threshold (SHAP): first significant change from baseline at 10% noise
+Empirical threshold (LIME): first significant change from baseline at 10% noise
+
+Mean AUC by condition:
+method         LIME    SHAP
+noise_ratio                
+0.0          0.8970  0.8970
+0.1          0.9081  0.9081
+0.3          0.9135  0.9135
+0.5          0.9135  0.9135
